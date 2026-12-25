@@ -59,8 +59,9 @@ of what 2015 raised.
 
 I read up on this afterwards and it matches what people call the 2016 funding
 slowdown. Small rounds kept happening, but the big late-stage cheques stopped.
-You can see both things at once on the chart below, which is why I plotted deal
-count and total money together instead of separately.
+You can see both things at once on the chart below. I put deal count and
+total money in two separate panels rather than on one plot, because they're
+in different units and stacking them makes the gap easier to read.
 
 ![Deal count and capital per year](charts/03_funding_by_year.png)
 
