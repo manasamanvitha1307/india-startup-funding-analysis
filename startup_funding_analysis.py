@@ -20,9 +20,23 @@ CHART_DIR = "charts"
 import os
 os.makedirs(CHART_DIR, exist_ok=True)
 
-plt.rcParams.update({"figure.autolayout": True, "axes.grid": True,
-                     "grid.alpha": 0.3, "axes.spines.top": False,
-                     "axes.spines.right": False})
+# Colour slots. Blue is "number of deals" wherever it appears, so the same
+# measure always looks the same; orange marks a different measure.
+BLUE   = "#257de0" \
+""
+ORANGE = "#f47230"
+INK    = "#191919"
+INK_2  = "#666666"
+
+plt.rcParams.update({
+    "figure.autolayout": True,
+    "axes.grid": True, "grid.alpha": 0.25, "grid.linewidth": 0.6,
+    "axes.spines.top": False, "axes.spines.right": False,
+    "axes.edgecolor": "#cccccc",
+    "axes.labelcolor": INK_2, "text.color": INK,
+    "xtick.color": INK_2, "ytick.color": INK_2,
+    "axes.titlecolor": INK, "font.size": 10,
+})
 
 
 # %%
@@ -171,7 +185,7 @@ print(df["sector_clean"].value_counts().head(15).to_string())
 by_city = df["city_clean"].dropna().value_counts().head(10)
 city_total = df["city_clean"].notna().sum()
 
-ax = by_city.sort_values().plot(kind="barh", color="#4C72B0", figsize=(8, 5))
+ax = by_city.sort_values().plot(kind="barh", color=BLUE, figsize=(8, 5))
 ax.set_xlabel("Number of funding deals")
 ax.set_ylabel("")
 ax.set_title(f"Delhi NCR and Bengaluru account for "
@@ -191,7 +205,7 @@ by_sector = (df["sector_clean"].dropna()
              .loc[lambda x: ~x.str.lower().isin(["others", "other"])]
              .value_counts().head(8))
 
-ax = by_sector.sort_values().plot(kind="barh", color="#55A868", figsize=(8, 5))
+ax = by_sector.sort_values().plot(kind="barh", color=BLUE, figsize=(8, 5))
 ax.set_xlabel("Number of funding deals")
 ax.set_ylabel("")
 ax.set_title("Funding deals by sector")
@@ -214,24 +228,34 @@ per_year.index = per_year.index.astype(int)
 thin_years = per_year[per_year["deals"] < per_year["deals"].max() * 0.25].index
 plot_years = per_year.drop(thin_years)
 
-fig, ax1 = plt.subplots(figsize=(9, 5))
-ax1.bar(plot_years.index, plot_years["deals"], color="#C7CEDB", label="Deals")
-ax1.set_ylabel("Number of deals")
-ax1.set_xlabel("Year")
-ax1.set_xticks(plot_years.index)
+# Two measures on different scales never share one plot - a second y-axis
+# makes the reader compare two unrelated scales by eye. Stack them instead,
+# sharing the x-axis, so the same year lines up vertically.
+fig, (axA, axB) = plt.subplots(2, 1, figsize=(9, 6.5), sharex=True)
 
-ax2 = ax1.twinx()
-ax2.plot(plot_years.index, plot_years["total_usd"] / 1e9,
-         color="#C44E52", marker="o", label="Total funding")
-ax2.set_ylabel("Total funding (USD billions)")
-ax2.grid(False)
+axA.bar(plot_years.index, plot_years["deals"], color=BLUE, width=0.62)
+axA.set_ylabel("Deals")
+axA.set_ylim(0, plot_years["deals"].max() * 1.18)
+for yr, v in plot_years["deals"].items():
+    axA.text(yr, v, f"{v:,}", ha="center", va="bottom",
+             fontsize=9, color=INK_2)
+
+billions = plot_years["total_usd"] / 1e9
+axB.bar(plot_years.index, billions, color=ORANGE, width=0.62)
+axB.set_ylabel("Total raised (USD bn)")
+axB.set_xlabel("Year")
+axB.set_ylim(0, billions.max() * 1.18)
+axB.set_xticks(plot_years.index)
+for yr, v in billions.items():
+    axB.text(yr, v, f"${v:.1f}B", ha="center", va="bottom",
+             fontsize=9, color=INK_2)
 
 excluded = ", ".join(str(y) for y in thin_years)
-title = "Deal count and total capital raised per year"
+title = "More deals did not mean more money"
 if excluded:
-    title += f"\n({excluded} excluded - incomplete coverage in source data)"
-ax1.set_title(title, fontsize=11)
-fig.legend(loc="upper left", bbox_to_anchor=(0.12, 0.88), frameon=False)
+    title += f"\n{excluded} excluded - incomplete coverage in source data"
+axA.set_title(title, fontsize=11, loc="left")
+
 plt.savefig(f"{CHART_DIR}/03_funding_by_year.png", dpi=150)
 plt.close()
 
@@ -288,9 +312,9 @@ if not sector_stats.empty:
     x = np.arange(len(sector_stats))
     fig, ax = plt.subplots(figsize=(10, 5))
     ax.bar(x - 0.2, sector_stats["mean"] / 1e6, 0.4,
-           label="Mean", color="#C44E52")
+           label="Mean", color=ORANGE)
     ax.bar(x + 0.2, sector_stats["median"] / 1e6, 0.4,
-           label="Median", color="#4C72B0")
+           label="Median", color=BLUE)
     ax.set_xticks(x)
     ax.set_xticklabels(sector_stats.index, rotation=30, ha="right")
     ax.set_ylabel("Deal size (USD millions)")
@@ -331,7 +355,7 @@ if COL_INVEST:
 
     top_investors = investors.value_counts().head(10)
 
-    ax = top_investors.sort_values().plot(kind="barh", color="#8172B2",
+    ax = top_investors.sort_values().plot(kind="barh", color=BLUE,
                                           figsize=(8, 5))
     ax.set_xlabel("Number of deals participated in")
     ax.set_ylabel("")
