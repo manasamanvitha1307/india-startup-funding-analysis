@@ -3,15 +3,16 @@
 I analysed 3,044 Indian startup funding deals to find out where the money
 actually went, and how big a normal funding round really is.
 
-The short answer: the average deal size is $22.3 million, but the median is
-$1.75 million. That's a 12.8x gap. So when you read that "the average Indian
-startup raises $22 million", that number is describing almost nobody.
+The short answer: the average deal size is $18.4 million, but the median is
+$1.75 million. That's a 10.5x gap. So when you read that "the average Indian
+startup raises $18 million", that number is describing almost nobody.
 
 ## Why the average is so wrong
 
 The top 5 deals in this dataset account for 27% of all the money in it. Just
-five. Companies like Flipkart and Paytm raised rounds so large that they pull
-the average up past the point where it means anything.
+five. They are Rapido ($3.9B), Flipkart ($2.5B and $1.4B in two separate
+rounds) and Paytm ($1.4B and $1.0B). Rounds that size pull the average up past
+the point where it means anything.
 
 So I used the median everywhere instead.
 
@@ -49,18 +50,21 @@ going.
 
 | Year | Deals | Total raised |
 | --- | --- | --- |
-| 2015 | 934 | $16.9B |
+| 2015 | 934 | $8.7B |
 | 2016 | 993 | $3.8B |
 | 2017 | 687 | $10.4B |
 | 2018 | 309 | $5.1B |
 
-2016 had the most deals of any year, and the least money. Less than a quarter
-of what 2015 raised.
+2016 had the most deals of any year and almost the least money. Then 2017 had
+31% fewer deals than 2016 but 2.7 times the money.
 
-I read up on this afterwards and it matches what people call the 2016 funding
-slowdown. Small rounds kept happening, but the big late-stage cheques stopped.
-You can see both things at once on the chart below, which is why I plotted deal
-count and total money together instead of separately.
+So deal count and money move independently. I read up on this afterwards and it
+matches what people call the 2016 funding slowdown. Small rounds kept happening,
+but the big late-stage cheques stopped, then came back in 2017.
+
+I put deal count and total money in two separate panels rather than on one plot.
+They're in different units, so putting them together with two y-axes would mean
+comparing two scales that have nothing to do with each other.
 
 ![Deal count and capital per year](charts/03_funding_by_year.png)
 
@@ -98,7 +102,7 @@ A couple parsed "successfully" into year 15, which obviously isn't a year, so I
 added a filter for anything outside 2010-2025.
 
 **Amounts.** Stored as text with commas in them, plus words like "undisclosed"
-and "N/A". I stripped those down to numbers. 967 deals (32%) have no usable
+and "N/A". I stripped those down to numbers. 971 deals (32%) have no usable
 amount at all.
 
 **Cities.** Bangalore and Bengaluru were being counted as two different cities.
@@ -117,6 +121,19 @@ obvious ones, 821 names down to 784.
 as two separate entries in my top investors chart, which is wrong twice over,
 because neither of them is an investor. I merged them and then removed them.
 
+**A parsing bug I caused myself.** Some cells store mangled characters as
+literal text, like `\xc2\xa020,000,000`. My first cleaning pass stripped
+everything that wasn't a digit. That removed the backslashes and letters but
+kept the `2` and the `0`, which ended up glued to the front of the number,
+turning $20,000,000 into $2,020,000,000. Four 2015 deals were inflated 100x
+this way, putting about $8 billion of imaginary funding into that year. Before
+I caught it, 2015 looked like it raised $16.9B instead of $8.7B, and the mean
+deal size came out at $22.3M instead of $18.4M.
+
+I found it by printing the five largest deals. Three of them were 2,020 /
+2,019 / 2,016 million, and those are years, not amounts. The fix is to strip
+the escape sequences before pulling the digits out.
+
 One other thing: I don't read the column names directly, I search for them by
 keyword. This file goes around in a few different versions and the headers don't
 match between them. `City  Location` has two spaces in it and `InvestmentnType`
@@ -131,10 +148,17 @@ too few deals recorded, but a high total because the few it did record were big
 ones.
 
 **A third of the deals have no amount.** So all the deal size numbers here only
-cover 2,077 deals, not 3,044. Undisclosed rounds are probably smaller ones, which
+cover 2,073 deals, not 3,044. Undisclosed rounds are probably smaller ones, which
 means my medians are likely a bit too high.
 
 **The amounts are self reported** and nobody checked them.
+
+**The largest deal is probably wrong.** Rapido Bike Taxi shows $3.9B in August
+2019. Rapido was a small bike-taxi company then and raised nothing close to
+that. The figure is written in Indian digit grouping as 3,90,00,00,000, and
+Rs 390 crore is about $55M, which is a believable round for them. So this looks
+like a rupee amount sitting in a column labelled USD. I left it in rather than
+guess at a correction, but it does inflate the mean and the top 5 share.
 
 **Sector names are free text**, so even after cleaning there are still 784 of
 them, most appearing once or twice. I only charted sectors with 20 or more deals.
@@ -152,6 +176,7 @@ pip install pandas numpy matplotlib
 python startup_funding_analysis.py
 ```
 
-Download the CSV from the Kaggle link above and Change `DATA_FILE` to wherever your CSV is. Charts are saved into a `charts/` folder.
+Download the CSV from the Kaggle link above and change `DATA_FILE` to wherever
+your CSV is. Charts are saved into a `charts/` folder.
 
 Built with Python, pandas, numpy and matplotlib.

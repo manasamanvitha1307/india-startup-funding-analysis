@@ -22,8 +22,7 @@ os.makedirs(CHART_DIR, exist_ok=True)
 
 # Colour slots. Blue is "number of deals" wherever it appears, so the same
 # measure always looks the same; orange marks a different measure.
-BLUE   = "#257de0" \
-""
+BLUE   = "#257de0"
 ORANGE = "#f47230"
 INK    = "#191919"
 INK_2  = "#666666"
@@ -72,6 +71,12 @@ for label, col in [("date", COL_DATE), ("amount", COL_AMOUNT),
                    ("investors", COL_INVEST)]:
     print(f"  {label:10s} -> {col}")
 
+# Same junk appears in the startup names.
+if COL_NAME:
+    df[COL_NAME] = (df[COL_NAME].astype(str)
+                    .str.replace(r"\\+x[0-9a-fA-F]{2}", "", regex=True)
+                    .str.strip())
+
 rows_at_start = len(df)
 
 
@@ -103,7 +108,15 @@ df.loc[impossible, "year"] = np.nan
 # Clean the amounts. They arrive as text with commas, plus words like
 # "undisclosed" and "N/A".
 
+# The source file carries mangled characters as LITERAL text, e.g. a
+# non-breaking space appears as the six characters \xc2\xa0. Those contain
+# digits, so stripping non-digits leaves "20" glued to the front of the
+# number: \xc2\xa020,000,000 would become 2020000000 - a 100x error.
+# Strip the escape sequences BEFORE pulling out digits.
+ESCAPE_SEQ = r"\\+x[0-9a-fA-F]{2}"
+
 amt = (df[COL_AMOUNT].astype(str)
+         .str.replace(ESCAPE_SEQ, "", regex=True)
          .str.replace(",", "", regex=False)
          .str.replace(r"[^0-9.]", "", regex=True)
          .replace("", np.nan))
@@ -165,6 +178,15 @@ def tidy_sector(value):
         return "FinTech"
     if s in {"nan", ""}:
         return np.nan
+    if s in {"foodbeverage", "foodandbeverage", "foodandbeverages",
+             "onlinefooddelivery"}:
+        return "Food & Beverage"
+    if s in {"it", "technology", "tech"}:
+        return "Technology"
+    if s in {"logistics", "logisticstech"}:
+        return "Logistics"
+    if s in {"healthcare", "healthandwellness", "health"}:
+        return "Healthcare"
     return str(value).strip().title()
 
 
@@ -289,6 +311,13 @@ print(f"The mean is {overall_mean / overall_median:.1f}x the median.")
 top5_share = (funded["amount_usd"].nlargest(5).sum()
               / funded["amount_usd"].sum())
 print(f"The 5 largest deals are {top5_share:.0%} of all capital raised.")
+
+# Name them, so the README can say which deals rather than guessing.
+print("\nThe 5 largest deals:")
+for _, row in funded.nlargest(5, "amount_usd").iterrows():
+    yr = int(row["year"]) if pd.notna(row["year"]) else "?"
+    name = str(row[COL_NAME])[:30]
+    print(f"  {name:<30} ${row['amount_usd'] / 1e6:>9,.0f}M   {yr}")
 
 MIN_DEALS = 20   # a sector needs this many deals before it means anything
 
